@@ -133,7 +133,7 @@ Priority key: **High** = users see broken or wrong things, or a real risk. **Med
 ### U2. Branding still says "Sports Odds" / "Sport Odds" (Low; user-visible, needs your call)
 - **Where:** `pages/index.js:9` (`<title>Sport Odds</title>`, missing the "s"), `index.js:10` (meta "Sports news and odds"), `HomePage.js:112` ("Welcome to Sports Odds"), logo images `Sports Odds-1.png` / `Sports_Odds.png` (alt text "Sports Odds logo" in `Header.js`)
 - **Why it matters:** The site is news-only now, and the title has a typo.
-- **Suggested fix:** Decide on the name, then update the title, meta description, heading, logo and alt text together. The README is similar: it still lists MySQL and Selenium, and its preview image points at `Sport_odds_preview.png`, but the file is `Sports_odds_preview.png`, so that image is broken on GitHub.
+- **Suggested fix:** Decide on the name, then update the title, meta description, heading, logo and alt text together. The README is similar: its Technologies section still lists MySQL and Selenium. (Its preview image link was fixed in `5e2a45b`.)
 
 ### U3. Head and fonts only set on the home page (Medium)
 - **Where:** `pages/index.js:8-24`
