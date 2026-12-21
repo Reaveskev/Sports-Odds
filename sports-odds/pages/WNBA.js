@@ -1,3 +1,4 @@
+import Head from "next/head";
 import { useState } from "react";
 import styles from "@/styles/NBA.module.css";
 import Header from "@/src/Header";
@@ -20,23 +21,24 @@ function WNBA() {
     news,
     standings,
     offseason,
+    scoreboardProps,
   } = useSportsPageData({
     scoreboardUrl:
       "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard",
     espnNewsUrl:
       "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/news",
-    // customNewsUrl: "http://127.0.0.1:5000/api/Sport_News/wnba",
     standingsUrl:
       "https://site.api.espn.com/apis/v2/sports/basketball/wnba/standings",
-    customNewsUrl: "https://sports-odds.herokuapp.com/api/Sport_News/wnba",
+    customNewsUrl: "/api/Sport_News/wnba",
   });
 
   const updatedStandings = normalizeEspnWnbaStandings(standings);
 
-  console.log("Upcoming Games :", upcoming);
-
   return (
     <div>
+      <Head>
+        <title>{"WNBA | Sports Odds"}</title>
+      </Head>
       <Header />
 
       {loading ? (
@@ -47,6 +49,7 @@ function WNBA() {
         <>
           {!offseason ? (
             <Scoreboard
+              {...scoreboardProps}
               inprogress={inprogress}
               upcoming={upcoming}
               completed={completed}
@@ -67,8 +70,8 @@ function WNBA() {
             <div className={styles.rightColumn}>
               <h1 className={styles.sectionTitle}>WNBA News</h1>
               <div className={styles.news}>
-                {news.map((item) => (
-                  <NewsCard key={item.headline} news={item} />
+                {news.map((item, index) => (
+                  <NewsCard key={`${item.links}-${index}`} news={item} />
                 ))}
               </div>
             </div>

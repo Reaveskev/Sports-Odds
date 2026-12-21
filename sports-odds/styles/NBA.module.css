@@ -14,9 +14,9 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 380px;
   border-radius: 12px;
-  padding: 20px;
+  overflow: hidden;
+  padding: 0 0 20px;
   text-align: left;
   transition: transform 0.2s ease;
 }
@@ -25,11 +25,18 @@
   transform: translateY(-3px);
 }
 
+.new_a {
+  display: block;
+}
+
+/* Photo runs edge to edge across the top of the card in a fixed 16:9 frame */
 .Pic {
-  height: 250px;
+  display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 12px;
+  background-color: #2a2a2b;
 }
 
 .mainContent {
@@ -67,7 +74,7 @@
 
 .newsTitle {
   font-size: 20px;
-  margin: 12px 0 8px;
+  margin: 16px 20px 8px;
   font-weight: 600;
   line-height: 1.25;
   display: -webkit-box;
@@ -78,6 +85,7 @@
 
 .newsDescription {
   font-size: 14px;
+  margin: 0 20px;
   color: #cfcfcf;
   line-height: 1.4;
   display: -webkit-box;
@@ -158,12 +166,7 @@
   }
 
   .newInfo {
-    min-height: auto;
-    padding: 16px;
-  }
-
-  .Pic {
-    height: 220px;
+    padding: 0 0 16px;
   }
 
   .sectionTitle {
@@ -172,6 +175,11 @@
 
   .newsTitle {
     font-size: 18px;
+    margin: 14px 16px 8px;
+  }
+
+  .newsDescription {
+    margin: 0 16px;
   }
 
   .welcome {

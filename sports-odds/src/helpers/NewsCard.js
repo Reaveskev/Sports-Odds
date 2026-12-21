@@ -6,13 +6,15 @@ function NewsCard({ news }) {
       <a href={news.links} className={styles.new_a}>
         <img
           className={styles.Pic}
-          height={325}
           alt={news.headline}
           src={news.image}
+          loading="lazy"
         />
       </a>
       <header className={styles.newsTitle}>{news.headline}</header>
-      <p className={styles.newsDescription}>{news.description}</p>
+      {news.description && (
+        <p className={styles.newsDescription}>{news.description}</p>
+      )}
     </div>
   );
 }

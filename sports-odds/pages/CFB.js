@@ -1,3 +1,4 @@
+import Head from "next/head";
 import { useState, useEffect } from "react";
 import styles from "@/styles/NBA.module.css";
 import Header from "@/src/Header";
@@ -21,16 +22,15 @@ function CFB() {
     news,
     standings,
     offseason,
+    scoreboardProps,
   } = useSportsPageData({
     scoreboardUrl:
       "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard",
     espnNewsUrl:
       "https://site.api.espn.com/apis/site/v2/sports/football/college-football/news",
-    // customNewsUrl: "http://127.0.0.1:5000/api/Sport_News/ncaa-football",
     standingsUrl:
       "https://site.api.espn.com/apis/v2/sports/football/college-football/standings",
-    customNewsUrl:
-      "https://sports-odds.herokuapp.com/api/Sport_News/ncaa-football",
+    customNewsUrl: "/api/Sport_News/ncaa-football",
   });
 
   const updatedStandings = normalizeEspnCfbStandings(standings);
@@ -92,6 +92,9 @@ function CFB() {
 
   return (
     <div>
+      <Head>
+        <title>{"College Football | Sports Odds"}</title>
+      </Head>
       <Header />
 
       {loading ? (
@@ -102,6 +105,7 @@ function CFB() {
         <>
           {!offseason ? (
             <Scoreboard
+              {...scoreboardProps}
               inprogress={filteredInprogress}
               upcoming={filteredUpcoming}
               completed={filteredCompleted}
@@ -142,8 +146,8 @@ function CFB() {
             <div className={styles.rightColumn}>
               <h1 className={styles.sectionTitle}>CFB News</h1>
               <div className={styles.news}>
-                {news.map((item) => (
-                  <NewsCard key={item.headline} news={item} />
+                {news.map((item, index) => (
+                  <NewsCard key={`${item.links}-${index}`} news={item} />
                 ))}
               </div>
             </div>

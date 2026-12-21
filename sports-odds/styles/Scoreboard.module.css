@@ -4,6 +4,87 @@
   border-bottom: 1px solid #2c2c2d;
 }
 
+/* Day / week switcher */
+.navBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 0;
+}
+
+.periodNav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.navButton,
+.todayButton {
+  background-color: #2c2c2d;
+  color: white;
+  border: 1px solid #3a3a3b;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.navButton {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.todayButton {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d4a500;
+}
+
+.navButton:hover:not(:disabled),
+.todayButton:hover:not(:disabled) {
+  background-color: #3a3a3b;
+}
+
+.navButton:disabled,
+.todayButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.periodLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 110px;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.periodDetail {
+  color: #b8b8b8;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.liveNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b8b8b8;
+  font-size: 11px;
+}
+
+/* Game strip */
+.rowWrapper {
+  position: relative;
+}
+
 .scoreboardRow {
   display: flex;
   align-items: stretch;
@@ -14,6 +95,13 @@
   padding: 8px;
   white-space: nowrap;
   scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 8px;
+  transition: opacity 0.15s ease;
+}
+
+.switching {
+  opacity: 0.5;
 }
 
 .scoreboardRow::-webkit-scrollbar {
@@ -28,10 +116,47 @@
   background: rgb(69, 68, 68);
 }
 
+.scrollButton {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #4a4a4b;
+  background-color: rgba(20, 20, 21, 0.9);
+  color: white;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.scrollButton:hover {
+  background-color: #3a3a3b;
+}
+
+.scrollLeft {
+  left: 6px;
+}
+
+.scrollRight {
+  right: 6px;
+}
+
+.empty {
+  padding: 22px 12px;
+  color: #b8b8b8;
+  font-size: 14px;
+}
+
+/* Game card */
 .games {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 3px;
   padding: 8px 10px;
   width: 220px;
   min-height: 92px;
@@ -42,18 +167,78 @@
   border-left: 1px solid #bbb;
   border-right: 1px solid #bbb;
   flex-shrink: 0;
+  scroll-snap-align: start;
+  transition: background-color 0.15s ease;
+}
+
+a.games:hover {
+  background-color: #2f2f30;
+}
+
+.league {
+  color: #d4a500;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #c9c9c9;
+}
+
+.broadcast {
+  color: #9a9a9a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.liveStatus {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ff5c5c;
+  font-weight: 700;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ff5c5c;
+  flex-shrink: 0;
+}
+
+.finalStatus {
+  font-weight: 700;
+  color: #c9c9c9;
 }
 
 .teamContainer {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.logoDiv {
+  display: flex;
 }
 
 .logo {
   width: 26px;
   height: 26px;
   object-fit: contain;
+}
+
+.rank {
+  color: #d4a500;
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .teamName {
@@ -75,10 +260,79 @@
   margin-left: auto;
 }
 
-.time,
-.date {
+/* Final games: winner stands out, loser fades back */
+.winner .teamName,
+.winner .score {
+  color: white;
+  font-weight: 800;
+}
+
+.loser .teamName,
+.loser .score {
+  color: #8a8a8a;
+  font-weight: 500;
+}
+
+.loser .logo {
+  opacity: 0.6;
+}
+
+.possession {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #d4a500;
+}
+
+.detailRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
   color: #c9c9c9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.redZone {
+  color: #ff5c5c;
+  font-weight: 700;
+}
+
+/* Baseball base runners: a small diamond of three bases */
+.bases {
+  position: relative;
+  width: 22px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.base {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #9a9a9a;
+  transform: rotate(45deg);
+}
+
+.baseOn {
+  background-color: #d4a500;
+  border-color: #d4a500;
+}
+
+.second {
+  left: 8px;
+  top: 0;
+}
+
+.third {
+  left: 2px;
+  top: 6px;
+}
+
+.first {
+  left: 14px;
+  top: 6px;
 }
 
 .inlineSectionHeader {
@@ -93,6 +347,7 @@
   border-left: 3px solid #d4a500;
   background-color: #222223;
   flex-shrink: 0;
+  scroll-snap-align: start;
 }
 
 @media (max-width: 600px) {
@@ -114,5 +369,14 @@
     min-width: 72px;
     padding: 0 10px;
     font-size: 14px;
+  }
+
+  /* Touch screens swipe; arrows would cover the first and last cards */
+  .scrollButton {
+    display: none;
+  }
+
+  .liveNote {
+    width: 100%;
   }
 }

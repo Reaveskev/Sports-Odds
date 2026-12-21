@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import {
-  groupGamesByStatus,
-  combineNewsSources,
-} from "@/src/helpers/sportsPageHelpers";
+import { combineNewsSources } from "@/src/helpers/sportsPageHelpers";
+import { splitGamesByStatus } from "@/src/helpers/standingHelpers";
+import useScoreboard from "@/src/helpers/useScoreboard";
+
+const dataOf = (result) =>
+  result.status === "fulfilled" ? result.value.data : undefined;
 
 export default function useSportsPageData({
   scoreboardUrl,
@@ -11,63 +13,76 @@ export default function useSportsPageData({
   customNewsUrl,
   standingsUrl,
 }) {
-  const [loading, setLoading] = useState(true);
-  const [upcoming, setUpcoming] = useState([]);
-  const [inprogress, setInprogress] = useState([]);
-  const [completed, setCompleted] = useState([]);
+  const [extrasLoading, setExtrasLoading] = useState(true);
   const [news, setNews] = useState([]);
   const [standings, setStandings] = useState([]);
-  const [offseason, setOffseason] = useState(false);
 
+  // Scores: game-day/week navigation and live refresh live in useScoreboard
+  const scoreboard = useScoreboard({
+    endpoints: [{ league: "", url: scoreboardUrl }],
+    navigation: "calendar",
+  });
+
+  // News and standings load once
   useEffect(() => {
-    async function loadPageData() {
-      try {
-        const [scoreboardRes, espnNewsRes, customNewsRes, standingsRes] =
-          await Promise.all([
-            axios.get(scoreboardUrl),
-            axios.get(espnNewsUrl),
-            axios.get(customNewsUrl),
-            axios.get(standingsUrl),
-          ]);
+    async function loadExtras() {
+      // allSettled: one failing source (e.g. the news scraper) must not blank the page
+      const results = await Promise.allSettled([
+        axios.get(espnNewsUrl),
+        axios.get(customNewsUrl),
+        axios.get(standingsUrl),
+      ]);
 
-        const events = scoreboardRes.data?.events || [];
-        const groupedGames = groupGamesByStatus(events);
-
-        setUpcoming(groupedGames.upcoming);
-        setInprogress(groupedGames.inprogress);
-        setCompleted(groupedGames.completed);
-
-        const combinedNews = combineNewsSources(
-          espnNewsRes.data?.articles || [],
-          customNewsRes.data || [],
-        );
-
-        setNews(combinedNews);
-        setStandings(standingsRes.data || []);
-
-        if (events.length === 0) {
-          setOffseason(true);
-        } else {
-          setOffseason(false);
+      results.forEach((result) => {
+        if (result.status === "rejected") {
+          console.error("Failed to load sports page data:", result.reason);
         }
+      });
 
-        setLoading(false);
-      } catch (error) {
-        console.error("Failed to load sports page data:", error);
-        setLoading(false);
-      }
+      const [espnNewsRes, customNewsRes, standingsRes] = results;
+
+      const customNews = dataOf(customNewsRes);
+      setNews(
+        combineNewsSources(
+          dataOf(espnNewsRes)?.articles || [],
+          Array.isArray(customNews) ? customNews : [],
+        ),
+      );
+      setStandings(dataOf(standingsRes) || []);
     }
 
-    loadPageData();
-  }, [scoreboardUrl, espnNewsUrl, customNewsUrl, standingsUrl]);
+    loadExtras()
+      .catch((error) =>
+        console.error("Failed to process sports page data:", error),
+      )
+      .finally(() => setExtrasLoading(false));
+  }, [espnNewsUrl, customNewsUrl, standingsUrl]);
+
+  const { inprogress, upcoming, completed } = splitGamesByStatus(
+    scoreboard.games,
+  );
+
+  // Offseason only when ESPN's own current period loaded fine and has no games
+  // (a day the visitor picked can simply have no games)
+  const offseason =
+    scoreboard.loaded &&
+    !scoreboard.failed &&
+    scoreboard.nav.isDefault &&
+    scoreboard.games.length === 0;
 
   return {
-    loading,
+    loading: extrasLoading || !scoreboard.loaded,
     upcoming,
     inprogress,
     completed,
     news,
     standings,
     offseason,
+    scoreboardProps: {
+      nav: scoreboard.nav,
+      live: scoreboard.live,
+      lastUpdated: scoreboard.lastUpdated,
+      switching: scoreboard.switching,
+    },
   };
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import Header from "@/src/Header";
 import WhistleLoader from "@/src/Loading";
@@ -8,89 +8,87 @@ import {
   getFeaturedGames,
   splitGamesByStatus,
 } from "@/src/helpers/standingHelpers";
-import { getRandomGames } from "@/src/helpers/sportsPageHelpers";
+import {
+  getRandomItems,
+  pickArticleImage,
+} from "@/src/helpers/sportsPageHelpers";
+import useScoreboard from "@/src/helpers/useScoreboard";
+
+const SCOREBOARD_ENDPOINTS = [
+  {
+    league: "NFL",
+    url: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
+  },
+  {
+    league: "NBA",
+    url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+  },
+  {
+    league: "MLB",
+    url: "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard",
+  },
+  {
+    league: "NHL",
+    url: "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard",
+  },
+];
 
 const HomePage = () => {
-  const [loading, setLoading] = useState(true);
-  const [completed, setCompleted] = useState([]);
-  const [upcoming, setUpcoming] = useState([]);
-  const [inprogress, setInprogress] = useState([]);
-  const [featuredNews, setFeaturedNews] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [sideCards, setSideCards] = useState([]);
+  // Featured games are picked once per day shown (by id), so live refreshes
+  // update their scores without reshuffling them
+  const [featuredIds, setFeaturedIds] = useState([]);
+  const pickedFor = useRef(null);
+
+  // One day at a time across all four leagues, refreshed while games are live
+  const scoreboard = useScoreboard({
+    endpoints: SCOREBOARD_ENDPOINTS,
+    navigation: "days",
+  });
+
+  const topGames = getFeaturedGames(scoreboard.games, 12);
+  const { inprogress, upcoming, completed } = splitGamesByStatus(topGames);
 
   useEffect(() => {
-    async function loadPageData() {
-      try {
-        const endpoints = [
-          {
-            league: "NFL",
-            url: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
-          },
-          {
-            league: "NBA",
-            url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
-          },
-          {
-            league: "MLB",
-            url: "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard",
-          },
-          {
-            league: "NHL",
-            url: "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard",
-          },
-        ];
+    if (!scoreboard.loaded || scoreboard.switching) return;
+    if (pickedFor.current === scoreboard.periodKey) return;
+    pickedFor.current = scoreboard.periodKey;
+    setFeaturedIds(getRandomItems(topGames, 3).map((game) => game.id));
+  }, [scoreboard.loaded, scoreboard.switching, scoreboard.periodKey, topGames]);
 
-        const [newsResponse, ...scoreboardResponses] = await Promise.all([
-          axios.get("https://now.core.api.espn.com/v1/sports/news"),
-          ...endpoints.map((item) => axios.get(item.url)),
-        ]);
+  const featuredGames = featuredIds
+    .map((id) => topGames.find((game) => game.id === id))
+    .filter(Boolean);
 
-        const eventsByLeague =
-          scoreboardResponses.map((response, index) => ({
-            league: endpoints[index].league,
-            events: response.data?.events || [],
-          })) || [];
-
-        const featuredGames = getFeaturedGames(eventsByLeague, 12);
-        const groupedGames = splitGamesByStatus(featuredGames);
-
-        const mappedFeaturedNews = (newsResponse.data?.headlines || []).map(
-          (item) => ({
-            headline: item.headline,
-            description: item.description,
-            image: item.images?.[0]?.url || "",
-            links: item.links?.web?.href || "#",
-          }),
-        );
-
-        setInprogress(groupedGames.inprogress);
-        setUpcoming(groupedGames.upcoming);
-        setCompleted(groupedGames.completed);
-        setFeaturedNews(mappedFeaturedNews);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
+  useEffect(() => {
+    async function loadNews() {
+      const response = await axios.get(
+        "https://now.core.api.espn.com/v1/sports/news",
+      );
+      const mappedFeaturedNews = (response.data?.headlines || []).map(
+        (item) => ({
+          headline: item.headline,
+          description: item.description,
+          image: pickArticleImage(item.images),
+          links: item.links?.web?.href || "#",
+        }),
+      );
+      setSideCards(
+        getRandomItems(
+          mappedFeaturedNews.filter((item) => item.image && item.image !== ""),
+          2,
+        ),
+      );
     }
 
-    loadPageData();
+    loadNews()
+      .catch((error) => console.error(error))
+      .finally(() => setNewsLoading(false));
   }, []);
 
-  const allGames = [...inprogress, ...upcoming, ...completed];
-  const featuredGames = getRandomGames(allGames, 3);
-
-  function getRandomItems(arr, count = 2) {
-    const shuffled = [...arr].sort(() => 0.5 - Math.random());
-    return shuffled.slice(0, count);
-  }
-
-  const articlesWithImages = featuredNews.filter(
-    (item) => item.image && item.image !== "",
-  );
-
-  const [sideCardOne, sideCardTwo] = getRandomItems(articlesWithImages, 2);
-
-  console.log(sideCardOne, sideCardTwo);
+  const loading = newsLoading || !scoreboard.loaded;
+  const [sideCardOne, sideCardTwo] = sideCards;
 
   return (
     <div>
@@ -106,6 +104,11 @@ const HomePage = () => {
             inprogress={inprogress}
             upcoming={upcoming}
             completed={completed}
+            nav={scoreboard.nav}
+            live={scoreboard.live}
+            lastUpdated={scoreboard.lastUpdated}
+            switching={scoreboard.switching}
+            showLeague
           />
 
           <div className={styles.homeContainer}>
@@ -114,8 +117,8 @@ const HomePage = () => {
             <div className={styles.featuredGrid}>
               <div className={styles.featuredMain}>
                 {featuredGames.length > 0 ? (
-                  featuredGames.map((game, index) => (
-                    <div key={index} className={styles.featuredGameCard}>
+                  featuredGames.map((game) => (
+                    <div key={game.id} className={styles.featuredGameCard}>
                       {/* Top row */}
                       <div className={styles.featuredTop}>
                         <span className={styles.featuredLeague}>
@@ -132,7 +135,8 @@ const HomePage = () => {
                       <div className={styles.featuredTeams}>
                         <div className={styles.featuredTeam}>
                           <img
-                            src={game.team_one.logo}
+                            src={game.team_one.logoDark || game.team_one.logo}
+                            alt={`${game.team_one.name} logo`}
                             className={styles.featuredLogo}
                           />
                           <span>{game.team_one.name}</span>
@@ -143,7 +147,8 @@ const HomePage = () => {
 
                         <div className={styles.featuredTeam}>
                           <img
-                            src={game.team_two.logo}
+                            src={game.team_two.logoDark || game.team_two.logo}
+                            alt={`${game.team_two.name} logo`}
                             className={styles.featuredLogo}
                           />
                           <span>{game.team_two.name}</span>

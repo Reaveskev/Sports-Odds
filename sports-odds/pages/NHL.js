@@ -1,3 +1,4 @@
+import Head from "next/head";
 import { useState } from "react";
 import styles from "@/styles/NBA.module.css";
 import Header from "@/src/Header";
@@ -20,21 +21,24 @@ function NHL() {
     news,
     standings,
     offseason,
+    scoreboardProps,
   } = useSportsPageData({
     scoreboardUrl:
       "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard",
     espnNewsUrl:
       "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news",
-    // customNewsUrl: "http://127.0.0.1:5000/api/Sport_News/nhl",
     standingsUrl:
       "https://site.api.espn.com/apis/v2/sports/hockey/nhl/standings",
-    customNewsUrl: "https://sports-odds.herokuapp.com/api/Sport_News/nhl",
+    customNewsUrl: "/api/Sport_News/nhl",
   });
 
   const updatedStandings = normalizeEspnNhlStandingsByDivision(standings);
 
   return (
     <div>
+      <Head>
+        <title>{"NHL | Sports Odds"}</title>
+      </Head>
       <Header />
 
       {loading ? (
@@ -45,6 +49,7 @@ function NHL() {
         <>
           {!offseason ? (
             <Scoreboard
+              {...scoreboardProps}
               inprogress={inprogress}
               upcoming={upcoming}
               completed={completed}
@@ -65,8 +70,8 @@ function NHL() {
             <div className={styles.rightColumn}>
               <h1 className={styles.sectionTitle}>NHL News</h1>
               <div className={styles.news}>
-                {news.map((item) => (
-                  <NewsCard key={item.headline} news={item} />
+                {news.map((item, index) => (
+                  <NewsCard key={`${item.links}-${index}`} news={item} />
                 ))}
               </div>
             </div>

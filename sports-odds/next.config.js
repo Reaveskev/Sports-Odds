@@ -2,7 +2,21 @@
 
 const nextConfig = {
   reactStrictMode: true,
-  output: "export",
+  // Production builds are a static export that Flask serves (site and API on one origin).
+  // `npm run dev` instead sends /api calls to the local Flask server (`flask run`);
+  // Next doesn't allow rewrites together with `output: "export"`, hence the split.
+  ...(process.env.NODE_ENV === "development"
+    ? {
+        async rewrites() {
+          return [
+            {
+              source: "/api/:path*",
+              destination: "http://127.0.0.1:5000/api/:path*",
+            },
+          ];
+        },
+      }
+    : { output: "export" }),
   exportPathMap: async function (
     defaultPathMap,
     { dev, dir, outDir, distDir, buildId },

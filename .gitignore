@@ -4,3 +4,4 @@ hidden.py
 backup.sql
 .env
 __pycache__/
+.venv/
