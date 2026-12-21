@@ -122,6 +122,8 @@ export default function useScoreboard({ endpoints, navigation = "calendar" }) {
     loaded: false,
     failed: false,
     lastUpdated: null,
+    // Which day/week the games in state belong to
+    gamesKey: null,
   });
   const [switching, setSwitching] = useState(false);
   const requestId = useRef(0);
@@ -171,6 +173,7 @@ export default function useScoreboard({ endpoints, navigation = "calendar" }) {
         loaded: true,
         failed: results.every((result) => result.status === "rejected"),
         lastUpdated: new Date(),
+        gamesKey: period?.key || "current",
       }));
       setSwitching(false);
     },
@@ -249,7 +252,8 @@ export default function useScoreboard({ endpoints, navigation = "calendar" }) {
     switching,
     live,
     lastUpdated: state.lastUpdated,
-    periodKey: period?.key || "current",
+    // The day/week of the games returned (not the one being switched to)
+    periodKey: state.gamesKey,
     nav,
   };
 }

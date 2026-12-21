@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import Header from "@/src/Header";
 import WhistleLoader from "@/src/Loading";
-import Scoreboard from "@/src/Scoreboard";
+import Scoreboard, { formatStart } from "@/src/Scoreboard";
 import styles from "@/styles/Home.module.css";
 import {
   getFeaturedGames,
@@ -33,9 +33,144 @@ const SCOREBOARD_ENDPOINTS = [
   },
 ];
 
+function FeaturedStatus({ game }) {
+  const { status, shortDetail } = game.game_progress;
+  if (status === "in") {
+    return (
+      <span className={styles.featuredLive}>
+        <span className={styles.featuredLiveDot} aria-hidden="true" />
+        {shortDetail}
+      </span>
+    );
+  }
+  if (status === "pre") {
+    return <span className={styles.featuredStatus}>{formatStart(game)}</span>;
+  }
+  return (
+    <span className={styles.featuredStatus}>{shortDetail || "Final"}</span>
+  );
+}
+
+function FeaturedTeam({ team, game }) {
+  const { status } = game.game_progress;
+  const final = status === "post";
+  const resultClass = final
+    ? team.winner
+      ? styles.featuredWinner
+      : styles.featuredLoser
+    : "";
+
+  return (
+    <div className={`${styles.featuredTeam} ${resultClass}`}>
+      <img
+        src={team.logoDark || team.logo}
+        alt={`${team.name} logo`}
+        className={styles.featuredLogo}
+      />
+      <div className={styles.featuredTeamText}>
+        <span className={styles.featuredTeamName}>
+          {team.rank ? (
+            <span className={styles.featuredRank}>{team.rank} </span>
+          ) : null}
+          {team.name}
+        </span>
+        {team.record && (
+          <span className={styles.featuredRecord}>{team.record}</span>
+        )}
+      </div>
+      {status !== "pre" && (
+        <span
+          className={`${styles.featuredScore} ${final && team.winner ? styles.winningScore : ""}`}
+        >
+          {team.score}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function FeaturedGameCard({ game }) {
+  const { status } = game.game_progress;
+  const footer = [];
+  if (status !== "post" && game.broadcast) footer.push(game.broadcast);
+  if (status === "pre" && game.odds) {
+    footer.push(
+      game.odds.details +
+        (game.odds.overUnder != null ? ` · O/U ${game.odds.overUnder}` : ""),
+    );
+  }
+  if (
+    status === "in" &&
+    game.situation?.type === "football" &&
+    game.situation.text
+  ) {
+    footer.push(game.situation.text);
+  }
+
+  const content = (
+    <>
+      <div className={styles.featuredTop}>
+        <span className={styles.featuredLeague}>{game.league}</span>
+        <FeaturedStatus game={game} />
+      </div>
+
+      <div className={styles.featuredTeams}>
+        <FeaturedTeam team={game.team_one} game={game} />
+        <FeaturedTeam team={game.team_two} game={game} />
+      </div>
+
+      {footer.length > 0 && (
+        <div className={styles.featuredFooter}>{footer.join(" · ")}</div>
+      )}
+    </>
+  );
+
+  if (!game.link)
+    return <div className={styles.featuredGameCard}>{content}</div>;
+
+  return (
+    <a
+      className={styles.featuredGameCard}
+      href={game.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`${game.shortName} on ESPN`}
+    >
+      {content}
+    </a>
+  );
+}
+
+function SideStory({ story, onImageError }) {
+  return (
+    <div className={styles.sideCard}>
+      <a
+        href={story.links}
+        className={styles.sideLink}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <img
+          src={story.image}
+          alt=""
+          className={styles.sideImage}
+          onError={onImageError}
+        />
+        <div className={styles.sideContent}>
+          <h3 className={styles.sideTitle}>{story.headline}</h3>
+          {story.description && (
+            <p className={styles.sideDescription}>{story.description}</p>
+          )}
+        </div>
+      </a>
+    </div>
+  );
+}
+
 const HomePage = () => {
   const [newsLoading, setNewsLoading] = useState(true);
-  const [sideCards, setSideCards] = useState([]);
+  const [newsPool, setNewsPool] = useState([]);
+  const [brokenImages, setBrokenImages] = useState([]);
   // Featured games are picked once per day shown (by id), so live refreshes
   // update their scores without reshuffling them
   const [featuredIds, setFeaturedIds] = useState([]);
@@ -51,35 +186,37 @@ const HomePage = () => {
   const { inprogress, upcoming, completed } = splitGamesByStatus(topGames);
 
   useEffect(() => {
-    if (!scoreboard.loaded || scoreboard.switching) return;
+    if (!scoreboard.loaded || !scoreboard.periodKey) return;
     if (pickedFor.current === scoreboard.periodKey) return;
     pickedFor.current = scoreboard.periodKey;
     setFeaturedIds(getRandomItems(topGames, 3).map((game) => game.id));
-  }, [scoreboard.loaded, scoreboard.switching, scoreboard.periodKey, topGames]);
+  }, [scoreboard.loaded, scoreboard.periodKey, topGames]);
 
   const featuredGames = featuredIds
     .map((id) => topGames.find((game) => game.id === id))
     .filter(Boolean);
 
+  // ESPN's CDN sometimes serves a cached copy of this feed without its CORS
+  // header, which makes the browser block it. A per-minute query string keeps
+  // to copies requested by browsers (which carry the header) while still
+  // letting visitors in the same minute share one cached response.
   useEffect(() => {
     async function loadNews() {
       const response = await axios.get(
         "https://now.core.api.espn.com/v1/sports/news",
+        { params: { m: Math.floor(Date.now() / 60000) } },
       );
-      const mappedFeaturedNews = (response.data?.headlines || []).map(
-        (item) => ({
+      const stories = (response.data?.headlines || [])
+        .map((item) => ({
           headline: item.headline,
           description: item.description,
           image: pickArticleImage(item.images),
           links: item.links?.web?.href || "#",
-        }),
-      );
-      setSideCards(
-        getRandomItems(
-          mappedFeaturedNews.filter((item) => item.image && item.image !== ""),
-          2,
-        ),
-      );
+        }))
+        .filter((item) => item.image);
+      // Keep every story with a picture, in random order: if one picture
+      // fails to load, the next story takes its place
+      setNewsPool(getRandomItems(stories, stories.length));
     }
 
     loadNews()
@@ -87,8 +224,15 @@ const HomePage = () => {
       .finally(() => setNewsLoading(false));
   }, []);
 
+  const sideCards = newsPool
+    .filter((item) => !brokenImages.includes(item.image))
+    .slice(0, 2);
+  const dropStory = (image) =>
+    setBrokenImages((current) =>
+      current.includes(image) ? current : [...current, image],
+    );
+
   const loading = newsLoading || !scoreboard.loaded;
-  const [sideCardOne, sideCardTwo] = sideCards;
 
   return (
     <div>
@@ -118,46 +262,7 @@ const HomePage = () => {
               <div className={styles.featuredMain}>
                 {featuredGames.length > 0 ? (
                   featuredGames.map((game) => (
-                    <div key={game.id} className={styles.featuredGameCard}>
-                      {/* Top row */}
-                      <div className={styles.featuredTop}>
-                        <span className={styles.featuredLeague}>
-                          {game.league}
-                        </span>
-                        <span className={styles.featuredStatus}>
-                          {game.game_progress.status === "post"
-                            ? "FINAL"
-                            : game.game_progress.description}
-                        </span>
-                      </div>
-
-                      {/* Teams */}
-                      <div className={styles.featuredTeams}>
-                        <div className={styles.featuredTeam}>
-                          <img
-                            src={game.team_one.logoDark || game.team_one.logo}
-                            alt={`${game.team_one.name} logo`}
-                            className={styles.featuredLogo}
-                          />
-                          <span>{game.team_one.name}</span>
-                          <span className={styles.featuredScore}>
-                            {game.team_one.score || ""}
-                          </span>
-                        </div>
-
-                        <div className={styles.featuredTeam}>
-                          <img
-                            src={game.team_two.logoDark || game.team_two.logo}
-                            alt={`${game.team_two.name} logo`}
-                            className={styles.featuredLogo}
-                          />
-                          <span>{game.team_two.name}</span>
-                          <span className={styles.featuredScore}>
-                            {game.team_two.score || ""}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                    <FeaturedGameCard key={game.id} game={game} />
                   ))
                 ) : (
                   <p>No featured games</p>
@@ -165,57 +270,21 @@ const HomePage = () => {
               </div>
 
               <div className={styles.featuredSide}>
-                {/* Card 1 */}
-                <div className={styles.sideCard}>
-                  {sideCardOne ? (
-                    <a href={sideCardOne.links} className={styles.sideLink}>
-                      {sideCardOne.image && (
-                        <img
-                          src={sideCardOne.image}
-                          alt=""
-                          className={styles.sideImage}
-                        />
-                      )}
-
-                      <div className={styles.sideContent}>
-                        <h3 className={styles.sideTitle}>
-                          {sideCardOne.headline}
-                        </h3>
-                        <p className={styles.sideDescription}>
-                          {sideCardOne.description}
-                        </p>
-                      </div>
-                    </a>
-                  ) : (
-                    <p>Top News</p>
-                  )}
-                </div>
-
-                {/* Card 2 */}
-                <div className={styles.sideCard}>
-                  {sideCardTwo ? (
-                    <a href={sideCardTwo.links} className={styles.sideLink}>
-                      {sideCardTwo.image && (
-                        <img
-                          src={sideCardTwo.image}
-                          alt=""
-                          className={styles.sideImage}
-                        />
-                      )}
-
-                      <div className={styles.sideContent}>
-                        <h3 className={styles.sideTitle}>
-                          {sideCardTwo.headline}
-                        </h3>
-                        <p className={styles.sideDescription}>
-                          {sideCardTwo.description}
-                        </p>
-                      </div>
-                    </a>
-                  ) : (
-                    <p>Trending</p>
-                  )}
-                </div>
+                {sideCards.length > 0 ? (
+                  sideCards.map((story) => (
+                    <SideStory
+                      key={story.links}
+                      story={story}
+                      onImageError={() => dropStory(story.image)}
+                    />
+                  ))
+                ) : (
+                  <div className={styles.sideCard}>
+                    <p className={styles.sideEmpty}>
+                      Top stories are unavailable right now.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

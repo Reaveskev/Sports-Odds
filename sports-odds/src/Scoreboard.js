@@ -10,7 +10,7 @@ function isSameLocalDay(a, b) {
 }
 
 // Start time in the visitor's own time zone: "7:30 PM" today, "Tue, Dec 22 · 7:30 PM" otherwise
-function formatStart(game) {
+export function formatStart(game) {
   if (!game.date) return game.game_progress.shortDetail;
   const start = new Date(game.date);
   const day = start.toLocaleDateString(undefined, {
